@@ -23,6 +23,10 @@
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
   <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
     body {
       background-color: #f8fafc;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -56,6 +60,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
     }
     .btn-toggle-sidebar {
       background: rgba(255, 255, 255, 0.08);
@@ -69,6 +74,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
     }
     .btn-toggle-sidebar:hover {
       background: rgba(255, 255, 255, 0.18);
@@ -99,46 +105,69 @@
       margin-left: 4px;
     }
 
-    /* LAYOUT FLEX RETRÁTIL (SIDEBAR + CONTEÚDO) */
+    /* LAYOUT FLEX RETRÁTIL (SIDEBAR + CONTEÚDO BLINDADO CONTRA VAZAMENTO) */
     .app-wrapper {
       display: flex;
+      align-items: stretch;
       min-height: calc(100vh - 94px);
       width: 100%;
     }
     .sidebar {
-      width: 250px;
-      min-width: 250px;
+      width: 265px;
+      min-width: 265px;
+      max-width: 265px;
       min-height: calc(100vh - 94px);
       background-color: #1e293b;
       color: #fff;
       padding: 15px 0;
       transition: margin-left 0.25s ease, opacity 0.2s ease;
       flex-shrink: 0;
+      overflow-x: hidden;
+      z-index: 1020;
     }
     .app-wrapper.sidebar-collapsed .sidebar {
-      margin-left: -250px;
+      margin-left: -265px;
       opacity: 0;
       pointer-events: none;
     }
+    .sidebar .nav {
+      width: 100%;
+      padding: 0;
+      margin: 0;
+    }
+    .sidebar .nav-item {
+      width: 100%;
+      padding: 0 12px;
+      margin: 3px 0;
+    }
     .sidebar .nav-link {
+      display: flex;
+      align-items: center;
+      width: 100%;
       color: #cbd5e1;
       font-weight: 500;
-      padding: 12px 20px;
-      border-radius: 6px;
-      margin: 4px 12px;
+      font-size: 0.92rem;
+      padding: 11px 14px;
+      border-radius: 8px;
       cursor: pointer;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .sidebar .nav-link:hover, .sidebar .nav-link.active {
       color: #fff;
       background-color: #334155;
     }
-    .sidebar .nav-link i { margin-right: 10px; }
+    .sidebar .nav-link i {
+      margin-right: 10px;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
 
     .main-content {
-      flex-grow: 1;
+      flex: 1 1 auto;
       min-width: 0;
-      padding: 25px 30px;
+      padding: 25px 28px;
       min-height: calc(100vh - 94px);
       transition: all 0.25s ease;
     }
@@ -148,7 +177,7 @@
         top: 56px;
         bottom: 38px;
         left: 0;
-        z-index: 1020;
+        box-shadow: 4px 0 15px rgba(0,0,0,0.25);
       }
     }
 
@@ -409,9 +438,9 @@
       <i class="bi bi-list" id="iconToggleSidebar"></i>
     </button>
     <i class="bi bi-shield-check text-primary fs-5"></i>
-    <span>TORRE DE CONTROLE &bull; ABASTECIMENTO DE FÁBRICA</span>
+    <span class="text-truncate">TORRE DE CONTROLE &bull; ABASTECIMENTO DE FÁBRICA</span>
   </div>
-  <div class="d-flex align-items-center gap-3">
+  <div class="d-flex align-items-center gap-3 flex-shrink-0">
     <div class="text-end small d-none d-md-block">
       <span class="text-secondary d-block" style="font-size: 0.75rem;">USUÁRIO CONECTADO:</span>
       <strong id="topUserDisplay" class="text-white"></strong>
@@ -431,14 +460,14 @@
       <strong id="sessionUserArea" class="text-light small"></strong>
     </div>
     <ul class="nav flex-column">
-      <li class="nav-item"><a class="nav-link active" onclick="showSection('dashboard', this)"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
-      <li class="nav-item"><a class="nav-link" onclick="showSection('import', this)"><i class="bi bi-file-earmark-pdf"></i> Importar PDF</a></li>
-      <li class="nav-item"><a class="nav-link" onclick="showSection('controle', this)"><i class="bi bi-card-checklist"></i> Pedidos WMS (Ordens)</a></li>
-      <li class="nav-item"><a class="nav-link" onclick="showSection('monitorWms', this)"><i class="bi bi-arrow-repeat text-warning"></i> Confronto WMS (Hora a Hora)</a></li>
-      <li class="nav-item"><a class="nav-link" onclick="showSection('historico', this)"><i class="bi bi-clock-history"></i> Trilha de Auditoria</a></li>
+      <li class="nav-item"><a class="nav-link active" onclick="showSection('dashboard', this)"><i class="bi bi-speedometer2"></i><span>Dashboard</span></a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('import', this)"><i class="bi bi-file-earmark-pdf"></i><span>Importar PDF</span></a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('controle', this)"><i class="bi bi-card-checklist"></i><span>Pedidos WMS (Ordens)</span></a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('monitorWms', this)"><i class="bi bi-arrow-repeat text-warning"></i><span>Confronto WMS (Hora a Hora)</span></a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('historico', this)"><i class="bi bi-clock-history"></i><span>Trilha de Auditoria</span></a></li>
       
       <!-- BOTÃO DE ADMINISTRAÇÃO (SÓ APARECE PARA ADMIN) -->
-      <li class="nav-item d-none" id="menuAdminBtn"><a class="nav-link text-warning" onclick="showSection('admin', this); carregarUsuariosPendentes();"><i class="bi bi-shield-check"></i> Aprovação Admin</a></li>
+      <li class="nav-item d-none" id="menuAdminBtn"><a class="nav-link text-warning" onclick="showSection('admin', this); carregarUsuariosPendentes();"><i class="bi bi-shield-check"></i><span>Aprovação Admin</span></a></li>
     </ul>
   </aside>
 
@@ -1049,7 +1078,6 @@
       icon.className = oculto ? "bi bi-layout-sidebar-inset" : "bi bi-list";
     }
 
-    // Reajusta o tamanho dos gráficos após a animação do menu
     setTimeout(() => {
       if (chartAbastecimentoInstance) chartAbastecimentoInstance.resize();
       if (chartTemposEtapasInstance) chartTemposEtapasInstance.resize();
@@ -1107,7 +1135,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    // Restaura estado do menu lateral se o usuário deixou oculto
     try {
       if (localStorage.getItem("torre_sidebar_collapsed") === "1") {
         const wrapper = document.getElementById("appWrapper");
