@@ -16,6 +16,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 
+  <!-- GRÁFICOS (CHART.JS VIA CLOUDFLARE) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
   <!-- SWEETALERT 2 PARA ALERTAS MODERNOS E LOADER -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -220,6 +223,18 @@
       transition: width 0.3s ease;
     }
 
+    /* RANKING ITEM */
+    .ranking-item-card {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      transition: transform 0.15s ease;
+    }
+    .ranking-item-card:hover {
+      background-color: #f1f5f9;
+    }
+
     /* BOTÃO PERSONALIZADO TEAMS */
     .btn-teams {
       background-color: #464eb8;
@@ -382,15 +397,28 @@
     <!-- ÁREA DE CONTEÚDO -->
     <div class="col-md-10 main-content">
       
-      <!-- DASHBOARD COM RELÓGIOS AO VIVO -->
+      <!-- DASHBOARD COM RELÓGIOS AO VIVO, FILTRO MENSAL E GRÁFICOS -->
       <div id="sec-dashboard" class="content-section">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-          <h4 class="fw-bold m-0">Visão Geral da Torre de Controle</h4>
-          <button id="btnAtualizarDashboard" class="btn btn-sm btn-outline-secondary" onclick="recarregarPainelCompleto()">
-            <i class="bi bi-arrow-clockwise"></i> Atualizar Indicadores
-          </button>
+        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+          <div>
+            <h4 class="fw-bold m-0">Visão Geral da Torre de Controle</h4>
+            <small class="text-secondary">Acompanhamento de SLA, volume movimentado e produtividade do WMS</small>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="width: auto;">
+              <span class="input-group-text bg-white fw-bold text-secondary"><i class="bi bi-calendar3 me-1"></i> Período:</span>
+              <input type="month" id="filtroMesDashboard" class="form-control" onchange="aoMudarMesDashboard()">
+              <button id="btnFiltroTodosMeses" class="btn btn-outline-dark" type="button" onclick="alternarTodosMesesDashboard()" title="Exibir histórico acumulado de todos os meses">
+                Todos
+              </button>
+            </div>
+            <button id="btnAtualizarDashboard" class="btn btn-sm btn-primary fw-bold" onclick="recarregarPainelCompleto()">
+              <i class="bi bi-arrow-clockwise"></i> Atualizar Indicadores
+            </button>
+          </div>
         </div>
 
+        <!-- 4 CARDS PRINCIPAIS DE KPI -->
         <div class="row g-3 mb-4">
           <div class="col-md-3">
             <div class="card card-kpi p-3 bg-white h-100">
@@ -416,7 +444,7 @@
 
           <div class="col-md-3">
             <div class="card card-kpi p-3 bg-white border-start border-info border-4 h-100">
-              <span class="text-secondary small fw-bold">IMPRESSOS / COM OPERADOR</span>
+              <span class="text-secondary small fw-bold">IMPRESSOS / COM LIDERANÇA</span>
               <h3 id="kpi-impressos" class="fw-bold my-1 text-info">0</h3>
               <div class="sla-footer-card">
                 <span class="text-muted"><i class="bi bi-stopwatch-fill"></i> Tempo em Operação:</span>
@@ -432,6 +460,50 @@
               <div class="sla-footer-card">
                 <span class="text-muted"><i class="bi bi-check2-circle"></i> Eficiência SLA:</span>
                 <span id="kpi-taxa-finalizados" class="badge bg-success bg-opacity-10 text-success fw-bold">100% no Prazo</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INDICADORES GRÁFICOS E RANKING DE PRODUTIVIDADE WMS -->
+        <div class="row g-3">
+          <!-- GRÁFICO DE VOLUME X QUANTIDADE DE PEDIDOS -->
+          <div class="col-lg-7">
+            <div class="card card-kpi p-4 bg-white h-100">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                  <h6 class="fw-bold text-dark m-0"><i class="bi bi-bar-chart-line-fill text-primary me-1"></i> Volume de Abastecimento &times; Pedidos</h6>
+                  <small class="text-secondary">Evolução diária de peso movimentado (KG) e quantidade de ordens (NSAs)</small>
+                </div>
+                <span id="badgeVolumeTotal" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fw-bold">
+                  0,00 KG no período
+                </span>
+              </div>
+              <div style="position: relative; height: 290px; width: 100%;">
+                <canvas id="chartVolumePedidos"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- RANKING DE PRODUTIVIDADE (SEPARADORES DO CONFRONTO WMS) -->
+          <div class="col-lg-5">
+            <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                  <h6 class="fw-bold text-dark m-0"><i class="bi bi-trophy-fill text-warning me-1"></i> Ranking de Separação (WMS)</h6>
+                  <small class="text-secondary">Produtividade real bipada no Confronto WMS</small>
+                </div>
+                <div class="btn-group btn-group-sm" role="group">
+                  <button type="button" id="btnRankKg" class="btn btn-dark fw-bold" onclick="alternarOrdenacaoRanking('kg')">Por KG</button>
+                  <button type="button" id="btnRankPedidos" class="btn btn-outline-dark" onclick="alternarOrdenacaoRanking('pedidos')">Por Pedidos</button>
+                </div>
+              </div>
+
+              <div id="listaRankingSeparadores" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 290px;">
+                <div class="text-center text-muted small py-5">
+                  <i class="bi bi-hourglass-split fs-4 d-block mb-1"></i>
+                  Carregando ranking do Confronto WMS...
+                </div>
               </div>
             </div>
           </div>
@@ -505,7 +577,7 @@
                 <option value="ATIVOS" selected>Somente Pendências da Assistente (Ocultar Finalizados)</option>
                 <option value="PENDENTE IMPRESSÃO">Aguardando Impressão</option>
                 <option value="IMPRESSO">Impresso (Com a Assistente)</option>
-                <option value="ENTREGUE AO OPERADOR">Entregue ao Operador</option>
+                <option value="ENTREGUE AO OPERADOR">Entregue à Liderança / Operador</option>
                 <option value="FINALIZADO">Ver Apenas Finalizados</option>
                 <option value="TODOS">Ver Todos os Registros</option>
               </select>
@@ -796,11 +868,11 @@
         <div class="icon-container warning mx-auto">
           <i class="bi bi-person-badge fs-2 text-warning"></i>
         </div>
-        <h5 class="fw-bold text-dark text-center mb-1">Entregar Ordem ao Operador</h5>
-        <p class="text-secondary text-center small mb-3">Informe o operador responsável pela separação física deste lote.</p>
+        <h5 class="fw-bold text-dark text-center mb-1">Entregar Ordem à Liderança / Operador</h5>
+        <p class="text-secondary text-center small mb-3">Informe quem retirou as vias físicas para conduzir a demanda.</p>
         
         <input type="hidden" id="entregaNsaInput">
-        <label class="form-label fw-bold small text-dark">Nome do Operador (Obrigatório):</label>
+        <label class="form-label fw-bold small text-dark">Nome do Responsável (Obrigatório):</label>
         <input type="text" id="entregaOperadorNome" class="form-control" placeholder="Ex: Valdir, Carlos, Daniel...">
       </div>
       <div class="modal-footer justify-content-end border-0">
@@ -865,6 +937,15 @@
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz16uTm0WnTL-PT9KpqUl_F0ShznhFRXF2ZMtNAjadxmpGMAV5lTFfUkfxbHwsxdlLe/exec";
 
   let currentUserSession = null;
+  let filtroMesGlobal = "";
+  let exibindoTodosOsMeses = false;
+
+  function obterMesAtualStr() {
+    const d = new Date();
+    const ano = d.getFullYear();
+    const mes = String(d.getMonth() + 1).padStart(2, '0');
+    return `${ano}-${mes}`;
+  }
 
   function showSysAlert(title, message, type = "info") {
     if (typeof Swal !== 'undefined') {
@@ -880,7 +961,6 @@
     }
   }
 
-  // LOADER NEON LOGÍSTICO (CAIXA E LASER)
   function showLoadingNeon(texto) {
     if (typeof Swal !== 'undefined') {
       Swal.fire({
@@ -910,6 +990,10 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
+    filtroMesGlobal = obterMesAtualStr();
+    const inputMes = document.getElementById("filtroMesDashboard");
+    if (inputMes) inputMes.value = filtroMesGlobal;
+
     const saved = localStorage.getItem("torre_user_session");
     if (saved) {
       currentUserSession = JSON.parse(saved);
@@ -918,6 +1002,44 @@
       document.getElementById("loginOverlay").classList.remove("d-none");
     }
   });
+
+  function aoMudarMesDashboard() {
+    const inputMes = document.getElementById("filtroMesDashboard");
+    const btnTodos = document.getElementById("btnFiltroTodosMeses");
+    if (inputMes && inputMes.value) {
+      exibindoTodosOsMeses = false;
+      filtroMesGlobal = inputMes.value;
+      if (btnTodos) {
+        btnTodos.className = "btn btn-outline-dark";
+        btnTodos.innerText = "Todos";
+      }
+      recarregarPainelCompleto();
+    }
+  }
+
+  function alternarTodosMesesDashboard() {
+    const inputMes = document.getElementById("filtroMesDashboard");
+    const btnTodos = document.getElementById("btnFiltroTodosMeses");
+
+    if (!exibindoTodosOsMeses) {
+      exibindoTodosOsMeses = true;
+      filtroMesGlobal = "TODOS";
+      if (inputMes) inputMes.value = "";
+      if (btnTodos) {
+        btnTodos.className = "btn btn-dark fw-bold";
+        btnTodos.innerText = "Vendo Todos";
+      }
+    } else {
+      exibindoTodosOsMeses = false;
+      filtroMesGlobal = obterMesAtualStr();
+      if (inputMes) inputMes.value = filtroMesGlobal;
+      if (btnTodos) {
+        btnTodos.className = "btn btn-outline-dark";
+        btnTodos.innerText = "Todos";
+      }
+    }
+    recarregarPainelCompleto();
+  }
 
   function toggleAuthView(view) {
     document.getElementById("formLoginView").classList.toggle("d-none", view === 'register');
@@ -1179,7 +1301,7 @@
 
   async function loadDashboard() {
     try {
-      const metrics = await apiCall("getDashboardMetrics");
+      const metrics = await apiCall("getDashboardMetrics", { mesAno: filtroMesGlobal });
       if (metrics && metrics.total !== undefined) {
         document.getElementById("kpi-total").innerText = metrics.total;
         document.getElementById("kpi-pendente").innerText = metrics.pendenteImpressao;
@@ -1194,6 +1316,8 @@
           const taxaElem = document.getElementById("kpi-taxa-finalizados");
           if (taxaElem) taxaElem.innerText = metrics.sla.taxaSlaFinalizados || "100% no Prazo";
         }
+
+        renderizarGraficosDashboard(metrics);
       } else {
         const grupos = Object.values(cacheGruposNsa);
         if (grupos.length > 0) {
@@ -1210,6 +1334,212 @@
         }
       }
     } catch(e) {}
+  }
+
+  // =========================================================================
+  // GRÁFICOS DO DASHBOARD (VOLUME X PEDIDOS E RANKING DE SEPARADORES WMS)
+  // =========================================================================
+  let chartAbastecimentoInstance = null;
+  let rankingSeparadoresCache = [];
+  let criterioOrdenacaoRanking = "kg";
+
+  function calcularRankingLocalFallback() {
+    const rankingMap = {};
+    for (const ped in wmsDataAgrupada) {
+      const p = wmsDataAgrupada[ped];
+      if (!p) continue;
+      let atribuiuPorItem = false;
+
+      if (Array.isArray(p.itens) && p.itens.length > 0) {
+        p.itens.forEach(it => {
+          const sep = String(it.separador || "").trim().toUpperCase();
+          const qtd = Number(it.qtdSeparada || it.quantidade || 0);
+          if (sep && qtd > 0) {
+            atribuiuPorItem = true;
+            if (!rankingMap[sep]) rankingMap[sep] = { nome: sep, volumeKg: 0, pedidosSet: {} };
+            rankingMap[sep].volumeKg += qtd;
+            rankingMap[sep].pedidosSet[ped] = true;
+          }
+        });
+      }
+
+      if (!atribuiuPorItem) {
+        const seps = Array.isArray(p.separadores) ? p.separadores : Array.from(p.separadores || []);
+        const validSeps = seps.map(s => String(s).trim().toUpperCase()).filter(Boolean);
+        if (validSeps.length > 0) {
+          const porPessoa = (Number(p.qtdSeparada) || 0) / validSeps.length;
+          validSeps.forEach(sep => {
+            if (!rankingMap[sep]) rankingMap[sep] = { nome: sep, volumeKg: 0, pedidosSet: {} };
+            rankingMap[sep].volumeKg += porPessoa;
+            rankingMap[sep].pedidosSet[ped] = true;
+          });
+        }
+      }
+    }
+
+    return Object.values(rankingMap).map(r => ({
+      nome: r.nome,
+      volumeKg: Math.round(r.volumeKg * 100) / 100,
+      qtdPedidos: Object.keys(r.pedidosSet).length
+    }));
+  }
+
+  function renderizarGraficosDashboard(metrics) {
+    const badgeVol = document.getElementById("badgeVolumeTotal");
+    if (badgeVol) {
+      const volFmt = (metrics.volumeTotalKg || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      badgeVol.innerText = `${volFmt} KG no período`;
+    }
+
+    const ctx = document.getElementById("chartVolumePedidos");
+    if (ctx && typeof Chart !== "undefined") {
+      const evolucao = metrics.evolucaoDiaria || [];
+      const labels = evolucao.map(item => item.data);
+      const dadosKg = evolucao.map(item => item.volumeKg);
+      const dadosPedidos = evolucao.map(item => item.qtdPedidos);
+
+      if (chartAbastecimentoInstance) {
+        chartAbastecimentoInstance.destroy();
+      }
+
+      chartAbastecimentoInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "Volume (KG)",
+              data: dadosKg,
+              backgroundColor: "rgba(37, 99, 235, 0.78)",
+              borderColor: "rgb(37, 99, 235)",
+              borderWidth: 1,
+              borderRadius: 6,
+              yAxisID: "y",
+              order: 2
+            },
+            {
+              label: "Qtd. Pedidos (NSAs)",
+              data: dadosPedidos,
+              type: "line",
+              borderColor: "rgb(16, 185, 129)",
+              backgroundColor: "rgb(16, 185, 129)",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.3,
+              yAxisID: "y1",
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { position: "top", labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  if (context.dataset.yAxisID === "y") {
+                    return ` Volume: ${Number(context.raw).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} KG`;
+                  }
+                  return ` Pedidos: ${context.raw} NSAs`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              type: "linear",
+              position: "left",
+              beginAtZero: true,
+              title: { display: true, text: "Volume (KG)", font: { size: 11 } },
+              grid: { color: "rgba(148, 163, 184, 0.15)" }
+            },
+            y1: {
+              type: "linear",
+              position: "right",
+              beginAtZero: true,
+              ticks: { stepSize: 1 },
+              title: { display: true, text: "Pedidos (NSAs)", font: { size: 11 } },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    }
+
+    if (metrics.rankingSeparadores && metrics.rankingSeparadores.length > 0) {
+      rankingSeparadoresCache = metrics.rankingSeparadores;
+    } else {
+      rankingSeparadoresCache = calcularRankingLocalFallback();
+    }
+    renderizarListaRanking();
+  }
+
+  function alternarOrdenacaoRanking(criterio) {
+    criterioOrdenacaoRanking = criterio;
+    const btnKg = document.getElementById("btnRankKg");
+    const btnPed = document.getElementById("btnRankPedidos");
+
+    if (criterio === "kg") {
+      btnKg.className = "btn btn-dark fw-bold";
+      btnPed.className = "btn btn-outline-dark";
+    } else {
+      btnPed.className = "btn btn-dark fw-bold";
+      btnKg.className = "btn btn-outline-dark";
+    }
+    renderizarListaRanking();
+  }
+
+  function renderizarListaRanking() {
+    const container = document.getElementById("listaRankingSeparadores");
+    if (!container) return;
+
+    if (!rankingSeparadoresCache || rankingSeparadoresCache.length === 0) {
+      container.innerHTML = `
+        <div class="text-center text-muted small py-5">
+          <i class="bi bi-people fs-3 d-block mb-1 text-secondary"></i>
+          Nenhum separador identificado no Confronto WMS para este período.
+        </div>`;
+      return;
+    }
+
+    const ordenado = [...rankingSeparadoresCache].sort((a, b) => {
+      return criterioOrdenacaoRanking === "kg"
+        ? b.volumeKg - a.volumeKg
+        : b.qtdPedidos - a.qtdPedidos;
+    });
+
+    const maxValor = criterioOrdenacaoRanking === "kg"
+      ? Math.max(...ordenado.map(i => i.volumeKg), 1)
+      : Math.max(...ordenado.map(i => i.qtdPedidos), 1);
+
+    container.innerHTML = ordenado.map((sep, index) => {
+      const pos = index + 1;
+      const valorAtual = criterioOrdenacaoRanking === "kg" ? sep.volumeKg : sep.qtdPedidos;
+      const pctBarra = Math.max(8, Math.round((valorAtual / maxValor) * 100));
+      const medalha = pos === 1 ? "🥇" : pos === 2 ? "🥈" : pos === 3 ? "🥉" : `<span class="badge bg-secondary">${pos}º</span>`;
+      const volFmt = sep.volumeKg.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      return `
+        <div class="ranking-item-card">
+          <div class="d-flex justify-content-between align-items-center small mb-1">
+            <div class="fw-bold text-dark text-truncate pe-2">
+              <span class="me-1">${medalha}</span> ${sep.nome}
+            </div>
+            <div class="text-nowrap">
+              <span class="fw-bold text-primary">${volFmt} KG</span>
+              <span class="text-muted mx-1">&bull;</span>
+              <span class="fw-bold text-success">${sep.qtdPedidos} ped.</span>
+            </div>
+          </div>
+          <div class="progress-bar-wms">
+            <div class="progress-fill ${pos === 1 ? 'bg-success' : 'bg-primary'}" style="width: ${pctBarra}%;"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
   // =========================================================================
@@ -1268,14 +1598,14 @@
       btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sincronizando...`;
     }
 
-    // Garante que a lista de ordens ativas (não finalizadas) esteja atualizada
-    const gruposAtivos = await apiCall("getOrdersGroupedByNsa", { filters: { nsa: "", status: "ATIVOS" } });
+    const gruposAtivos = await apiCall("getOrdersGroupedByNsa", {
+      filters: { nsa: "", status: "ATIVOS", mesAno: "TODOS" }
+    });
     if (Array.isArray(gruposAtivos)) {
       cacheGruposNsa = {};
       gruposAtivos.forEach(g => { cacheGruposNsa[g.nsa] = g; });
     }
 
-    // Busca o último CSV do WMS salvo na planilha pela equipe
     await carregarBaseWmsDaPlanilha(false);
     renderizarTabelaConfrontoWms();
 
@@ -1419,7 +1749,6 @@
           console.warn("Storage local cheio, mantendo em memória.");
         }
 
-        // Grava na planilha para que TODOS os assistentes vejam simultaneamente
         btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sincronizando equipe...`;
         const saveRes = await apiCall("salvarBaseWmsConfronto", {
           baseWms: payloadPersistencia,
@@ -1437,7 +1766,7 @@
         if (saveRes && saveRes.success) {
           showSysAlert(
             "Base WMS Compartilhada com a Equipe!",
-            `Foram confrontados <strong>${totalPedidosWms} pedidos</strong> e gravados na nuvem.<br>Todos os assistentes agora visualizam esta mesma atualização.`,
+            `Foram confrontados <strong>${totalPedidosWms} pedidos</strong> e gravados na nuvem.<br>Todos os assistentes agora visualizam esta mesma atualização e o Ranking no Dashboard.`,
             "success"
           );
         } else {
@@ -1462,7 +1791,6 @@
     const tbody = document.getElementById("tableMonitorWmsBody");
     tbody.innerHTML = "";
 
-    // Filtra explicitamente apenas pedidos NÃO finalizados para que fiquem visíveis para todos
     const ordensPlanejadas = Object.values(cacheGruposNsa).filter(o => o.status !== 'FINALIZADO');
     const now = Date.now();
 
@@ -1744,9 +2072,11 @@
   }
 
   async function loadControleOrders() {
+    const statusSel = document.getElementById("filtroStatusCtrl").value;
     const filters = {
       nsa: document.getElementById("filtroNsaCtrl").value,
-      status: document.getElementById("filtroStatusCtrl").value
+      status: statusSel,
+      mesAno: statusSel === "ATIVOS" ? "TODOS" : filtroMesGlobal
     };
 
     try {
@@ -1811,7 +2141,7 @@
                 </button>
 
                 ${g.status === 'IMPRESSO' ? `
-                  <button class="btn btn-sm btn-warning fw-bold" onclick="abrirModalEntregaOperador('${g.nsa}')" title="Registrar nome do operador que recebeu as vias">
+                  <button class="btn btn-sm btn-warning fw-bold" onclick="abrirModalEntregaOperador('${g.nsa}')" title="Registrar nome do responsável que retirou as vias">
                     <i class="bi bi-person-check"></i> Entregue
                   </button>
                 ` : ''}
@@ -1941,7 +2271,7 @@
     const nome = document.getElementById("entregaOperadorNome").value;
 
     if (!nome || nome.trim().length < 3) {
-      showSysAlert("Validação Obrigatória", "Informe o nome do operador separador que retirou as vias.", "warning");
+      showSysAlert("Validação Obrigatória", "Informe o nome do responsável que retirou as vias.", "warning");
       return;
     }
 
@@ -1955,7 +2285,7 @@
       closeLoadingNeon();
       if (res && res.success) {
         loadControleOrders();
-        showSysAlert("Entrega Registrada", `Ordem ${nsa} entregue ao operador: <strong>${nome.toUpperCase().trim()}</strong>.`, "success");
+        showSysAlert("Entrega Registrada", `Ordem ${nsa} entregue para: <strong>${nome.toUpperCase().trim()}</strong>.`, "success");
       } else {
         showSysAlert("Erro", res ? res.error : "Falha ao registrar entrega.", "danger");
       }
