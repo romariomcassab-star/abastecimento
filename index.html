@@ -6,7 +6,7 @@
   <!-- FAVICON PERSONALIZADO (ESCUDO AZUL) -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563eb'><path d='M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z'/></svg>">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.0/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.0/font/bootstrap-icons.min.css" rel="stylesheet">
   
   <!-- LEITOR E GERADOR NATIVO DE PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -276,7 +276,6 @@
       0% { top: 5%; }
       100% { top: 95%; }
     }
-    /* Classes injetadas no SweetAlert2 para dar o efeito de fundo escuro borrado */
     .logistics-blur-backdrop {
       backdrop-filter: blur(10px) !important;
       -webkit-backdrop-filter: blur(10px) !important;
@@ -537,11 +536,14 @@
 
       <!-- TELA DE CONFRONTO WMS E MONITOR DE SEPARAÇÃO HORA A HORA -->
       <div id="sec-monitorWms" class="content-section d-none">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <div>
             <h4 class="fw-bold m-0">Confronto WMS &bull; Monitor de Separação em Tempo Real</h4>
-            <small class="text-secondary">Suba a base temporária do WMS (hora a hora) para confrontar status, separador e cobrar a operação.</small>
+            <small class="text-secondary">Apenas pedidos ativos (não finalizados). Ao subir o CSV, toda a equipe vê a atualização sincronizada.</small>
           </div>
+          <button id="btnSincronizarWmsNuvem" class="btn btn-sm btn-outline-primary fw-bold" onclick="sincronizarConfrontoWmsCompartilhado()">
+            <i class="bi bi-cloud-arrow-down-fill me-1"></i> Atualizar Confronto (Equipe)
+          </button>
         </div>
 
         <!-- UPLOAD DA BASE TEMPORÁRIA WMS -->
@@ -560,7 +562,7 @@
             </div>
             <div class="col-md-4 mt-md-4 text-md-end">
               <span id="wmsBaseStatusBadge" class="badge bg-light text-secondary border py-2 px-3">
-                <i class="bi bi-info-circle me-1"></i> Nenhuma base carregada
+                <i class="bi bi-info-circle me-1"></i> Aguardando sincronização...
               </span>
             </div>
           </div>
@@ -605,7 +607,7 @@
               <tr>
                 <td colspan="7" class="text-center text-muted p-4">
                   <i class="bi bi-cloud-arrow-up fs-3 d-block mb-1 text-secondary"></i>
-                  Suba o arquivo CSV extraído do WMS acima para confrontar os pedidos em tempo real.
+                  Carregando pedidos ativos e última leitura do WMS...
                 </td>
               </tr>
             </tbody>
@@ -786,9 +788,7 @@
   </div>
 </div>
 
-<!-- ========================================== -->
-<!-- MODAIS DO SISTEMA MANTIDOS PARA NÃO QUEBRAR O FUNCIONAMENTO DO BOOTSTRAP -->
-<!-- ========================================== -->
+<!-- MODAIS DO SISTEMA -->
 <div class="modal fade sys-modal" id="sysEntregaModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
     <div class="modal-content">
@@ -854,7 +854,6 @@
       </div>
       <div class="modal-footer justify-content-end border-0">
         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
-        <!-- AQUI O BOTÃO FECHA O MODAL ANTES DE CHAMAR O LOADER -->
         <button type="button" class="btn btn-warning fw-bold px-3" onclick="confirmarReimpressaoAcao()">Gerar PDF Novamente</button>
       </div>
     </div>
@@ -862,7 +861,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
-  <script>
+<script>
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz16uTm0WnTL-PT9KpqUl_F0ShznhFRXF2ZMtNAjadxmpGMAV5lTFfUkfxbHwsxdlLe/exec";
 
   let currentUserSession = null;
@@ -937,7 +936,7 @@
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
 
       const response = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
@@ -1008,6 +1007,7 @@
     document.getElementById("loginOverlay").classList.add("d-none");
     atualizarExibicaoUsuario();
     recarregarPainelCompleto();
+    carregarBaseWmsDaPlanilha(true);
     if (currentUserSession && currentUserSession.perfil === "ADMIN") {
       document.getElementById("menuAdminBtn").classList.remove("d-none");
     }
@@ -1082,7 +1082,7 @@
     if (sectionId === "dashboard") recarregarPainelCompleto();
     if (sectionId === "controle") loadControleOrders();
     if (sectionId === "monitorWms") {
-      renderizarTabelaConfrontoWms();
+      sincronizarConfrontoWmsCompartilhado();
     }
     if (sectionId === "historico") loadAuditPage(1);
   }
@@ -1212,6 +1212,79 @@
     } catch(e) {}
   }
 
+  // =========================================================================
+  // CONFRONTO WMS COMPARTILHADO ENTRE TODA A EQUIPE (GOOGLE SHEETS)
+  // =========================================================================
+  function atualizarSeloBaseWms(dataHora, usuario, totalPedidos) {
+    const badge = document.getElementById("wmsBaseStatusBadge");
+    if (!badge) return;
+    if (totalPedidos > 0) {
+      const porQuem = usuario ? ` por ${usuario}` : "";
+      badge.className = "badge bg-success py-2 px-3";
+      badge.innerHTML = `<i class="bi bi-cloud-check-fill me-1"></i> Atualizado às ${dataHora}${porQuem} (${totalPedidos} pedidos)`;
+    } else {
+      badge.className = "badge bg-light text-secondary border py-2 px-3";
+      badge.innerHTML = `<i class="bi bi-info-circle me-1"></i> Nenhuma base carregada`;
+    }
+  }
+
+  async function carregarBaseWmsDaPlanilha(silencioso = false) {
+    const badge = document.getElementById("wmsBaseStatusBadge");
+    if (!silencioso && badge) {
+      badge.className = "badge bg-light text-primary border py-2 px-3";
+      badge.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Buscando base compartilhada...`;
+    }
+
+    try {
+      const res = await apiCall("obterBaseWmsConfronto");
+      if (res && res.success && res.base) {
+        wmsDataAgrupada = res.base;
+        const totalPedidosWms = Object.keys(wmsDataAgrupada).length;
+
+        try {
+          localStorage.setItem("torre_wms_snapshot", JSON.stringify({
+            base: res.base,
+            dataHora: res.dataHora || "",
+            usuario: res.usuario || ""
+          }));
+        } catch(e) {}
+
+        atualizarSeloBaseWms(res.dataHora || "-", res.usuario || "", totalPedidosWms);
+      } else {
+        const totalLocal = Object.keys(wmsDataAgrupada).length;
+        if (totalLocal === 0) {
+          atualizarSeloBaseWms("", "", 0);
+        }
+      }
+    } catch(err) {
+      console.warn("Falha ao buscar base WMS da nuvem:", err);
+    }
+  }
+
+  async function sincronizarConfrontoWmsCompartilhado() {
+    const btn = document.getElementById("btnSincronizarWmsNuvem");
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sincronizando...`;
+    }
+
+    // Garante que a lista de ordens ativas (não finalizadas) esteja atualizada
+    const gruposAtivos = await apiCall("getOrdersGroupedByNsa", { filters: { nsa: "", status: "ATIVOS" } });
+    if (Array.isArray(gruposAtivos)) {
+      cacheGruposNsa = {};
+      gruposAtivos.forEach(g => { cacheGruposNsa[g.nsa] = g; });
+    }
+
+    // Busca o último CSV do WMS salvo na planilha pela equipe
+    await carregarBaseWmsDaPlanilha(false);
+    renderizarTabelaConfrontoWms();
+
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `<i class="bi bi-cloud-arrow-down-fill me-1"></i> Atualizar Confronto (Equipe)`;
+    }
+  }
+
   function parseCSVLine(text) {
     const p = [',', ';', '\t'];
     let sep = ';';
@@ -1334,27 +1407,46 @@
         }
 
         const nowHoraFmt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const nomeAutor = currentUserSession ? currentUserSession.nome : "Equipe";
 
         try {
-          localStorage.setItem("torre_wms_snapshot", JSON.stringify({ base: payloadPersistencia, dataHora: nowHoraFmt }));
+          localStorage.setItem("torre_wms_snapshot", JSON.stringify({
+            base: payloadPersistencia,
+            dataHora: nowHoraFmt,
+            usuario: nomeAutor
+          }));
         } catch(storageErr) {
           console.warn("Storage local cheio, mantendo em memória.");
         }
+
+        // Grava na planilha para que TODOS os assistentes vejam simultaneamente
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span> Sincronizando equipe...`;
+        const saveRes = await apiCall("salvarBaseWmsConfronto", {
+          baseWms: payloadPersistencia,
+          dataHora: nowHoraFmt
+        });
 
         btn.disabled = false;
         btn.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i> Analisar & Confrontar Base`;
 
         const totalPedidosWms = Object.keys(wmsDataAgrupada).length;
-        document.getElementById("wmsBaseStatusBadge").className = "badge bg-success py-2 px-3";
-        document.getElementById("wmsBaseStatusBadge").innerHTML = `<i class="bi bi-check2-circle me-1"></i> Base analisada às ${nowHoraFmt} (${totalPedidosWms} pedidos)`;
+        atualizarSeloBaseWms(nowHoraFmt, nomeAutor, totalPedidosWms);
 
         renderizarTabelaConfrontoWms();
 
-        showSysAlert(
-          "Base WMS Analisada com Sucesso!",
-          `Foram confrontados <strong>${totalPedidosWms} pedidos</strong> de expedição com as ordens de fábrica.<br>Veja a tabela abaixo com o status atualizado de cada lote!`,
-          "success"
-        );
+        if (saveRes && saveRes.success) {
+          showSysAlert(
+            "Base WMS Compartilhada com a Equipe!",
+            `Foram confrontados <strong>${totalPedidosWms} pedidos</strong> e gravados na nuvem.<br>Todos os assistentes agora visualizam esta mesma atualização.`,
+            "success"
+          );
+        } else {
+          showSysAlert(
+            "Base Analisada Localmente",
+            `Foram confrontados <strong>${totalPedidosWms} pedidos</strong> na sua tela, mas houve falha ao sincronizar na planilha: ${saveRes ? saveRes.error : "Erro de rede"}.`,
+            "warning"
+          );
+        }
 
       } catch(err) {
         btn.disabled = false;
@@ -1370,11 +1462,12 @@
     const tbody = document.getElementById("tableMonitorWmsBody");
     tbody.innerHTML = "";
 
-    const ordensPlanejadas = Object.values(cacheGruposNsa);
+    // Filtra explicitamente apenas pedidos NÃO finalizados para que fiquem visíveis para todos
+    const ordensPlanejadas = Object.values(cacheGruposNsa).filter(o => o.status !== 'FINALIZADO');
     const now = Date.now();
 
     if (ordensPlanejadas.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted p-4">Nenhum pedido de fábrica ativo no sistema.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted p-4">Nenhum pedido de fábrica ativo (pendente) no momento.</td></tr>`;
       return;
     }
 
@@ -1901,7 +1994,7 @@
       const res = await apiCall("registrarFinalizacaoRecebimento", { numeroNsa: nsa, nomeRecebedor: nome, obs: obs });
       closeLoadingNeon();
       if (res && res.success) {
-        loadControleOrders();
+        await loadControleOrders();
         loadDashboard();
         showSysAlert("Ordem Finalizada e Arquivada!", `Ordem ${nsa} concluída por <strong>${nome.toUpperCase().trim()}</strong> e arquivada com sucesso.`, "success");
       } else {
@@ -1924,7 +2017,6 @@
         document.getElementById("sysReimpDesc").innerText = res.message;
         document.getElementById("sysReimpMotivo").value = "";
         
-        // CORREÇÃO: Abre o modal do Bootstrap certinho e sem conflito de tela preta
         const modalEl = document.getElementById("sysReimpressaoModal");
         let modalInst = bootstrap.Modal.getInstance(modalEl);
         if(!modalInst) modalInst = new bootstrap.Modal(modalEl);
