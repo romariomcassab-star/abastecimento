@@ -30,6 +30,7 @@
       margin: 0;
       padding-top: 56px;
       padding-bottom: 40px;
+      overflow-x: hidden;
     }
 
     /* TOPO FIXO */
@@ -54,7 +55,24 @@
       letter-spacing: 0.5px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+    }
+    .btn-toggle-sidebar {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 1.15rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-toggle-sidebar:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
     }
 
     /* RODAPÉ FIXO */
@@ -81,12 +99,26 @@
       margin-left: 4px;
     }
 
-    /* BARRA LATERAL */
+    /* LAYOUT FLEX RETRÁTIL (SIDEBAR + CONTEÚDO) */
+    .app-wrapper {
+      display: flex;
+      min-height: calc(100vh - 94px);
+      width: 100%;
+    }
     .sidebar {
+      width: 250px;
+      min-width: 250px;
       min-height: calc(100vh - 94px);
       background-color: #1e293b;
       color: #fff;
       padding: 15px 0;
+      transition: margin-left 0.25s ease, opacity 0.2s ease;
+      flex-shrink: 0;
+    }
+    .app-wrapper.sidebar-collapsed .sidebar {
+      margin-left: -250px;
+      opacity: 0;
+      pointer-events: none;
     }
     .sidebar .nav-link {
       color: #cbd5e1;
@@ -95,6 +127,7 @@
       border-radius: 6px;
       margin: 4px 12px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .sidebar .nav-link:hover, .sidebar .nav-link.active {
       color: #fff;
@@ -103,9 +136,22 @@
     .sidebar .nav-link i { margin-right: 10px; }
 
     .main-content {
+      flex-grow: 1;
+      min-width: 0;
       padding: 25px 30px;
       min-height: calc(100vh - 94px);
+      transition: all 0.25s ease;
     }
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        top: 56px;
+        bottom: 38px;
+        left: 0;
+        z-index: 1020;
+      }
+    }
+
     .card-kpi {
       border: none;
       border-radius: 10px;
@@ -359,6 +405,9 @@
 <!-- TOPO FIXO -->
 <header class="top-navbar">
   <div class="top-brand">
+    <button type="button" class="btn-toggle-sidebar" onclick="toggleSidebarMenu()" title="Ocultar / Exibir Menu Lateral">
+      <i class="bi bi-list" id="iconToggleSidebar"></i>
+    </button>
     <i class="bi bi-shield-check text-primary fs-5"></i>
     <span>TORRE DE CONTROLE &bull; ABASTECIMENTO DE FÁBRICA</span>
   </div>
@@ -373,437 +422,435 @@
   </div>
 </header>
 
-<!-- CORPO PRINCIPAL COM SIDEBAR -->
-<div class="container-fluid">
-  <div class="row">
-    <!-- BARRA LATERAL -->
-    <div class="col-md-2 p-0 sidebar">
-      <div class="p-3 text-center border-bottom border-secondary border-opacity-25 bg-dark bg-opacity-25 mb-2">
-        <small class="d-block text-secondary">Área de Atuação:</small>
-        <strong id="sessionUserArea" class="text-light small"></strong>
+<!-- CORPO PRINCIPAL COM SIDEBAR RETRÁTIL -->
+<div class="app-wrapper" id="appWrapper">
+  <!-- BARRA LATERAL -->
+  <aside class="sidebar" id="mainSidebar">
+    <div class="p-3 text-center border-bottom border-secondary border-opacity-25 bg-dark bg-opacity-25 mb-2">
+      <small class="d-block text-secondary">Área de Atuação:</small>
+      <strong id="sessionUserArea" class="text-light small"></strong>
+    </div>
+    <ul class="nav flex-column">
+      <li class="nav-item"><a class="nav-link active" onclick="showSection('dashboard', this)"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('import', this)"><i class="bi bi-file-earmark-pdf"></i> Importar PDF</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('controle', this)"><i class="bi bi-card-checklist"></i> Pedidos WMS (Ordens)</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('monitorWms', this)"><i class="bi bi-arrow-repeat text-warning"></i> Confronto WMS (Hora a Hora)</a></li>
+      <li class="nav-item"><a class="nav-link" onclick="showSection('historico', this)"><i class="bi bi-clock-history"></i> Trilha de Auditoria</a></li>
+      
+      <!-- BOTÃO DE ADMINISTRAÇÃO (SÓ APARECE PARA ADMIN) -->
+      <li class="nav-item d-none" id="menuAdminBtn"><a class="nav-link text-warning" onclick="showSection('admin', this); carregarUsuariosPendentes();"><i class="bi bi-shield-check"></i> Aprovação Admin</a></li>
+    </ul>
+  </aside>
+
+  <!-- ÁREA DE CONTEÚDO -->
+  <main class="main-content">
+    
+    <!-- DASHBOARD COM RELÓGIOS AO VIVO, FILTRO MENSAL E INDICADORES COMPLETOS -->
+    <div id="sec-dashboard" class="content-section">
+      <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+          <h4 class="fw-bold m-0">Visão Geral da Torre de Controle</h4>
+          <small class="text-secondary">Acompanhamento de SLA, lead time por etapa, destinos, curva A e produtividade WMS</small>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text bg-white fw-bold text-secondary"><i class="bi bi-calendar3 me-1"></i> Período:</span>
+            <input type="month" id="filtroMesDashboard" class="form-control" onchange="aoMudarMesDashboard()">
+            <button id="btnFiltroTodosMeses" class="btn btn-outline-dark" type="button" onclick="alternarTodosMesesDashboard()" title="Exibir histórico acumulado de todos os meses">
+              Todos
+            </button>
+          </div>
+          <button id="btnAtualizarDashboard" class="btn btn-sm btn-primary fw-bold" onclick="recarregarPainelCompleto()">
+            <i class="bi bi-arrow-clockwise"></i> Atualizar Indicadores
+          </button>
+        </div>
       </div>
-      <ul class="nav flex-column">
-        <li class="nav-item"><a class="nav-link active" onclick="showSection('dashboard', this)"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
-        <li class="nav-item"><a class="nav-link" onclick="showSection('import', this)"><i class="bi bi-file-earmark-pdf"></i> Importar PDF</a></li>
-        <li class="nav-item"><a class="nav-link" onclick="showSection('controle', this)"><i class="bi bi-card-checklist"></i> Pedidos WMS (Ordens)</a></li>
-        <li class="nav-item"><a class="nav-link" onclick="showSection('monitorWms', this)"><i class="bi bi-arrow-repeat text-warning"></i> Confronto WMS (Hora a Hora)</a></li>
-        <li class="nav-item"><a class="nav-link" onclick="showSection('historico', this)"><i class="bi bi-clock-history"></i> Trilha de Auditoria</a></li>
-        
-        <!-- BOTÃO DE ADMINISTRAÇÃO (SÓ APARECE PARA ADMIN) -->
-        <li class="nav-item d-none" id="menuAdminBtn"><a class="nav-link text-warning" onclick="showSection('admin', this); carregarUsuariosPendentes();"><i class="bi bi-shield-check"></i> Aprovação Admin</a></li>
-      </ul>
+
+      <!-- LINHA 1: 4 CARDS PRINCIPAIS DE KPI -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-3">
+          <div class="card card-kpi p-3 bg-white h-100">
+            <span class="text-secondary small fw-bold">TOTAL DE PEDIDOS WMS</span>
+            <h3 id="kpi-total" class="fw-bold my-1 text-dark">0</h3>
+            <div class="sla-footer-card">
+              <span class="text-muted"><i class="bi bi-bullseye"></i> Meta SLA:</span>
+              <span class="badge bg-light text-dark border">24 Horas</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="card card-kpi p-3 bg-white border-start border-warning border-4 h-100">
+            <span class="text-secondary small fw-bold">AGUARDANDO IMPRESSÃO</span>
+            <h3 id="kpi-pendente" class="fw-bold my-1 text-warning">0</h3>
+            <div class="sla-footer-card">
+              <span class="text-muted"><i class="bi bi-stopwatch"></i> Tempo em Fila:</span>
+              <span id="cron-pendente" class="badge-sla sla-ok">0d 00:00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="card card-kpi p-3 bg-white border-start border-info border-4 h-100">
+            <span class="text-secondary small fw-bold">IMPRESSOS / COM LIDERANÇA</span>
+            <h3 id="kpi-impressos" class="fw-bold my-1 text-info">0</h3>
+            <div class="sla-footer-card">
+              <span class="text-muted"><i class="bi bi-stopwatch-fill"></i> Tempo em Operação:</span>
+              <span id="cron-impressos" class="badge-sla sla-ok">0d 00:00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <div class="card card-kpi p-3 bg-white border-start border-success border-4 h-100">
+            <span class="text-secondary small fw-bold">FINALIZADOS</span>
+            <h3 id="kpi-finalizados" class="fw-bold my-1 text-success">0</h3>
+            <div class="sla-footer-card">
+              <span class="text-muted"><i class="bi bi-check2-circle"></i> Eficiência SLA:</span>
+              <span id="kpi-taxa-finalizados" class="badge bg-success bg-opacity-10 text-success fw-bold">100% no Prazo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LINHA 2: VOLUME X PEDIDOS + RANKING DE SEPARAÇÃO WMS (SOMENTE NOSSOS PEDIDOS) -->
+      <div class="row g-3 mb-4">
+        <div class="col-lg-7">
+          <div class="card card-kpi p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+              <div>
+                <h6 class="fw-bold text-dark m-0"><i class="bi bi-bar-chart-line-fill text-primary me-1"></i> Volume de Abastecimento &times; Pedidos</h6>
+                <small class="text-secondary">Evolução diária de peso movimentado (KG) e quantidade de ordens (NSAs)</small>
+              </div>
+              <span id="badgeVolumeTotal" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fw-bold">
+                0,00 KG no período
+              </span>
+            </div>
+            <div style="position: relative; height: 280px; width: 100%;">
+              <canvas id="chartVolumePedidos"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+              <div>
+                <h6 class="fw-bold text-dark m-0"><i class="bi bi-trophy-fill text-warning me-1"></i> Ranking de Separação (WMS)</h6>
+                <small class="text-secondary">Somente ordens de abastecimento da Torre (Confronto WMS)</small>
+              </div>
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" id="btnRankKg" class="btn btn-dark fw-bold" onclick="alternarOrdenacaoRanking('kg')">Por KG</button>
+                <button type="button" id="btnRankPedidos" class="btn btn-outline-dark" onclick="alternarOrdenacaoRanking('pedidos')">Por Pedidos</button>
+              </div>
+            </div>
+
+            <div id="listaRankingSeparadores" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 280px;">
+              <div class="text-center text-muted small py-5">
+                <i class="bi bi-hourglass-split fs-4 d-block mb-1"></i>
+                Carregando ranking do Confronto WMS...
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LINHA 3: TEMPO POR ETAPA + DESTINOS DE FÁBRICA + TOP 5 INSUMOS -->
+      <div class="row g-3">
+        <!-- TEMPO MÉDIO POR ETAPA DO PROCESSO -->
+        <div class="col-lg-5">
+          <div class="card card-kpi p-4 bg-white h-100">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+              <div>
+                <h6 class="fw-bold text-dark m-0"><i class="bi bi-hourglass-split text-info me-1"></i> Tempo Médio por Etapa</h6>
+                <small class="text-secondary">Lead time médio entre cada marco operacional (horas)</small>
+              </div>
+              <span id="badgeCicloTotal" class="badge bg-info bg-opacity-10 text-dark border px-2 py-1 fw-bold">
+                Ciclo Total: 0h
+              </span>
+            </div>
+            <div style="position: relative; height: 240px; width: 100%;">
+              <canvas id="chartTemposEtapas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABASTECIMENTO POR SETOR DE DESTINO -->
+        <div class="col-lg-3">
+          <div class="card card-kpi p-4 bg-white h-100">
+            <div class="mb-3">
+              <h6 class="fw-bold text-dark m-0"><i class="bi bi-diagram-3-fill text-success me-1"></i> Por Destino</h6>
+              <small class="text-secondary">Volume (KG) por setor</small>
+            </div>
+            <div style="position: relative; height: 240px; width: 100%;">
+              <canvas id="chartDestinosFabrica"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- TOP 5 PRODUTOS MAIS ABASTECIDOS (CURVA A) -->
+        <div class="col-lg-4">
+          <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
+            <div class="mb-3">
+              <h6 class="fw-bold text-dark m-0"><i class="bi bi-box-seam-fill text-primary me-1"></i> Top 5 Insumos (Curva A)</h6>
+              <small class="text-secondary">Materiais com maior volume abastecido no período</small>
+            </div>
+            <div id="listaTopProdutos" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 240px;">
+              <div class="text-center text-muted small py-5">Carregando materiais...</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- ÁREA DE CONTEÚDO -->
-    <div class="col-md-10 main-content">
-      
-      <!-- DASHBOARD COM RELÓGIOS AO VIVO, FILTRO MENSAL E INDICADORES COMPLETOS -->
-      <div id="sec-dashboard" class="content-section">
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-          <div>
-            <h4 class="fw-bold m-0">Visão Geral da Torre de Controle</h4>
-            <small class="text-secondary">Acompanhamento de SLA, lead time por etapa, destinos, curva A e produtividade WMS</small>
+    <!-- IMPORTAÇÃO DO PDF DE PLANEJAMENTO -->
+    <div id="sec-import" class="content-section d-none">
+      <h4 class="fw-bold mb-3">Importação do Planejamento de Fábrica</h4>
+      <div class="card card-kpi p-4 bg-white mb-4">
+        <div class="row align-items-center">
+          <div class="col-md-8">
+            <label class="form-label fw-bold">Selecione o PDF gerado pelo sistema:</label>
+            <input type="file" id="pdfFileInput" class="form-control" accept="application/pdf">
           </div>
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <div class="input-group input-group-sm" style="width: auto;">
-              <span class="input-group-text bg-white fw-bold text-secondary"><i class="bi bi-calendar3 me-1"></i> Período:</span>
-              <input type="month" id="filtroMesDashboard" class="form-control" onchange="aoMudarMesDashboard()">
-              <button id="btnFiltroTodosMeses" class="btn btn-outline-dark" type="button" onclick="alternarTodosMesesDashboard()" title="Exibir histórico acumulado de todos os meses">
-                Todos
-              </button>
-            </div>
-            <button id="btnAtualizarDashboard" class="btn btn-sm btn-primary fw-bold" onclick="recarregarPainelCompleto()">
-              <i class="bi bi-arrow-clockwise"></i> Atualizar Indicadores
+          <div class="col-md-4 mt-4">
+            <button id="btnProcessPdf" class="btn btn-primary w-100" onclick="processPdfFile()">
+              <i class="bi bi-gear-fill"></i> Processar PDF
             </button>
           </div>
         </div>
-
-        <!-- LINHA 1: 4 CARDS PRINCIPAIS DE KPI -->
-        <div class="row g-3 mb-4">
-          <div class="col-md-3">
-            <div class="card card-kpi p-3 bg-white h-100">
-              <span class="text-secondary small fw-bold">TOTAL DE PEDIDOS WMS</span>
-              <h3 id="kpi-total" class="fw-bold my-1 text-dark">0</h3>
-              <div class="sla-footer-card">
-                <span class="text-muted"><i class="bi bi-bullseye"></i> Meta SLA:</span>
-                <span class="badge bg-light text-dark border">24 Horas</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-md-3">
-            <div class="card card-kpi p-3 bg-white border-start border-warning border-4 h-100">
-              <span class="text-secondary small fw-bold">AGUARDANDO IMPRESSÃO</span>
-              <h3 id="kpi-pendente" class="fw-bold my-1 text-warning">0</h3>
-              <div class="sla-footer-card">
-                <span class="text-muted"><i class="bi bi-stopwatch"></i> Tempo em Fila:</span>
-                <span id="cron-pendente" class="badge-sla sla-ok">0d 00:00:00</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-md-3">
-            <div class="card card-kpi p-3 bg-white border-start border-info border-4 h-100">
-              <span class="text-secondary small fw-bold">IMPRESSOS / COM LIDERANÇA</span>
-              <h3 id="kpi-impressos" class="fw-bold my-1 text-info">0</h3>
-              <div class="sla-footer-card">
-                <span class="text-muted"><i class="bi bi-stopwatch-fill"></i> Tempo em Operação:</span>
-                <span id="cron-impressos" class="badge-sla sla-ok">0d 00:00:00</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-md-3">
-            <div class="card card-kpi p-3 bg-white border-start border-success border-4 h-100">
-              <span class="text-secondary small fw-bold">FINALIZADOS</span>
-              <h3 id="kpi-finalizados" class="fw-bold my-1 text-success">0</h3>
-              <div class="sla-footer-card">
-                <span class="text-muted"><i class="bi bi-check2-circle"></i> Eficiência SLA:</span>
-                <span id="kpi-taxa-finalizados" class="badge bg-success bg-opacity-10 text-success fw-bold">100% no Prazo</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- LINHA 2: VOLUME X PEDIDOS + RANKING DE SEPARAÇÃO WMS (SOMENTE NOSSOS PEDIDOS) -->
-        <div class="row g-3 mb-4">
-          <div class="col-lg-7">
-            <div class="card card-kpi p-4 bg-white h-100">
-              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                <div>
-                  <h6 class="fw-bold text-dark m-0"><i class="bi bi-bar-chart-line-fill text-primary me-1"></i> Volume de Abastecimento &times; Pedidos</h6>
-                  <small class="text-secondary">Evolução diária de peso movimentado (KG) e quantidade de ordens (NSAs)</small>
-                </div>
-                <span id="badgeVolumeTotal" class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 fw-bold">
-                  0,00 KG no período
-                </span>
-              </div>
-              <div style="position: relative; height: 280px; width: 100%;">
-                <canvas id="chartVolumePedidos"></canvas>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-lg-5">
-            <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
-              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                <div>
-                  <h6 class="fw-bold text-dark m-0"><i class="bi bi-trophy-fill text-warning me-1"></i> Ranking de Separação (WMS)</h6>
-                  <small class="text-secondary">Somente ordens de abastecimento da Torre (Confronto WMS)</small>
-                </div>
-                <div class="btn-group btn-group-sm" role="group">
-                  <button type="button" id="btnRankKg" class="btn btn-dark fw-bold" onclick="alternarOrdenacaoRanking('kg')">Por KG</button>
-                  <button type="button" id="btnRankPedidos" class="btn btn-outline-dark" onclick="alternarOrdenacaoRanking('pedidos')">Por Pedidos</button>
-                </div>
-              </div>
-
-              <div id="listaRankingSeparadores" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 280px;">
-                <div class="text-center text-muted small py-5">
-                  <i class="bi bi-hourglass-split fs-4 d-block mb-1"></i>
-                  Carregando ranking do Confronto WMS...
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- LINHA 3: TEMPO POR ETAPA + DESTINOS DE FÁBRICA + TOP 5 INSUMOS -->
-        <div class="row g-3">
-          <!-- TEMPO MÉDIO POR ETAPA DO PROCESSO -->
-          <div class="col-lg-5">
-            <div class="card card-kpi p-4 bg-white h-100">
-              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-                <div>
-                  <h6 class="fw-bold text-dark m-0"><i class="bi bi-hourglass-split text-info me-1"></i> Tempo Médio por Etapa</h6>
-                  <small class="text-secondary">Lead time médio entre cada marco operacional (horas)</small>
-                </div>
-                <span id="badgeCicloTotal" class="badge bg-info bg-opacity-10 text-dark border px-2 py-1 fw-bold">
-                  Ciclo Total: 0h
-                </span>
-              </div>
-              <div style="position: relative; height: 240px; width: 100%;">
-                <canvas id="chartTemposEtapas"></canvas>
-              </div>
-            </div>
-          </div>
-
-          <!-- ABASTECIMENTO POR SETOR DE DESTINO -->
-          <div class="col-lg-3">
-            <div class="card card-kpi p-4 bg-white h-100">
-              <div class="mb-3">
-                <h6 class="fw-bold text-dark m-0"><i class="bi bi-diagram-3-fill text-success me-1"></i> Por Destino</h6>
-                <small class="text-secondary">Volume (KG) por setor</small>
-              </div>
-              <div style="position: relative; height: 240px; width: 100%;">
-                <canvas id="chartDestinosFabrica"></canvas>
-              </div>
-            </div>
-          </div>
-
-          <!-- TOP 5 PRODUTOS MAIS ABASTECIDOS (CURVA A) -->
-          <div class="col-lg-4">
-            <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
-              <div class="mb-3">
-                <h6 class="fw-bold text-dark m-0"><i class="bi bi-box-seam-fill text-primary me-1"></i> Top 5 Insumos (Curva A)</h6>
-                <small class="text-secondary">Materiais com maior volume abastecido no período</small>
-              </div>
-              <div id="listaTopProdutos" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 240px;">
-                <div class="text-center text-muted small py-5">Carregando materiais...</div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      <!-- IMPORTAÇÃO DO PDF DE PLANEJAMENTO -->
-      <div id="sec-import" class="content-section d-none">
-        <h4 class="fw-bold mb-3">Importação do Planejamento de Fábrica</h4>
-        <div class="card card-kpi p-4 bg-white mb-4">
-          <div class="row align-items-center">
-            <div class="col-md-8">
-              <label class="form-label fw-bold">Selecione o PDF gerado pelo sistema:</label>
-              <input type="file" id="pdfFileInput" class="form-control" accept="application/pdf">
-            </div>
-            <div class="col-md-4 mt-4">
-              <button id="btnProcessPdf" class="btn btn-primary w-100" onclick="processPdfFile()">
-                <i class="bi bi-gear-fill"></i> Processar PDF
-              </button>
-            </div>
-          </div>
+      <div id="importPreviewArea" class="d-none">
+        <div class="alert alert-info border-0 shadow-sm">
+          <h6 class="fw-bold mb-2"><i class="bi bi-info-circle me-1"></i> Prévia do Planejamento Processado</h6>
+          <div class="row g-2 mt-1" id="previewHeaderInfo"></div>
+          <small class="text-muted d-block mt-2">
+            <i class="bi bi-pencil-square"></i> <strong>Modo Assistente Ativo:</strong> Se necessário, ajuste Lote, Validade e Quantidade antes de confirmar.
+          </small>
         </div>
 
-        <div id="importPreviewArea" class="d-none">
-          <div class="alert alert-info border-0 shadow-sm">
-            <h6 class="fw-bold mb-2"><i class="bi bi-info-circle me-1"></i> Prévia do Planejamento Processado</h6>
-            <div class="row g-2 mt-1" id="previewHeaderInfo"></div>
-            <small class="text-muted d-block mt-2">
-              <i class="bi bi-pencil-square"></i> <strong>Modo Assistente Ativo:</strong> Se necessário, ajuste Lote, Validade e Quantidade antes de confirmar.
-            </small>
-          </div>
-
-          <div class="table-responsive bg-white rounded shadow-sm p-3 mb-3">
-            <table class="table table-sm table-hover align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th>NSA (Pedido WMS)</th>
-                  <th>Código</th>
-                  <th>Descrição</th>
-                  <th>Lote (Editável)</th>
-                  <th>Validade (Editável)</th>
-                  <th>Origem &rarr; Destino</th>
-                  <th>Quantidade (KG)</th>
-                  <th>Status Leitura</th>
-                </tr>
-              </thead>
-              <tbody id="previewTableBody"></tbody>
-            </table>
-          </div>
-          <div class="d-flex justify-content-end gap-2">
-            <button class="btn btn-secondary px-4" onclick="cancelImport()">Cancelar</button>
-            <button id="btnConfirmImport" class="btn btn-success fw-bold px-4" onclick="confirmImport()">Confirmar e Gravar Pedidos</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- CONTROLE DE PEDIDOS WMS (COM TEMPOS DE SLA) -->
-      <div id="sec-controle" class="content-section d-none">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h4 class="fw-bold m-0">Ordens de Abastecimento (Por Pedido WMS)</h4>
-          <span class="badge bg-light text-secondary border"><i class="bi bi-info-circle me-1"></i> Ordens finalizadas são arquivadas automaticamente</span>
-        </div>
-        
-        <div class="bg-white p-3 rounded shadow-sm mb-3">
-          <div class="row g-2 align-items-center">
-            <div class="col-md-4">
-              <input type="text" id="filtroNsaCtrl" class="form-control" placeholder="Buscar por NSA (ex: NSA-348)...">
-            </div>
-            <div class="col-md-4">
-              <select id="filtroStatusCtrl" class="form-select">
-                <option value="ATIVOS" selected>Somente Pendências da Assistente (Ocultar Finalizados)</option>
-                <option value="PENDENTE IMPRESSÃO">Aguardando Impressão</option>
-                <option value="IMPRESSO">Impresso (Com a Assistente)</option>
-                <option value="ENTREGUE AO OPERADOR">Entregue à Liderança / Operador</option>
-                <option value="FINALIZADO">Ver Apenas Finalizados</option>
-                <option value="TODOS">Ver Todos os Registros</option>
-              </select>
-            </div>
-            <div class="col-md-2">
-              <button class="btn btn-dark w-100" onclick="loadControleOrders()"><i class="bi bi-search"></i> Filtrar</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="table-responsive bg-white rounded shadow-sm p-3">
-          <table class="table table-hover align-middle">
+        <div class="table-responsive bg-white rounded shadow-sm p-3 mb-3">
+          <table class="table table-sm table-hover align-middle">
             <thead class="table-light">
               <tr>
-                <th>Pedido WMS / NSA</th>
-                <th>Data Planejamento</th>
-                <th>Qtd Itens</th>
-                <th>Peso Total</th>
-                <th>Status Atual</th>
-                <th style="min-width: 170px;">Tempo de Processo (SLA)</th>
-                <th style="min-width: 320px;">Ações da Ordem</th>
+                <th>NSA (Pedido WMS)</th>
+                <th>Código</th>
+                <th>Descrição</th>
+                <th>Lote (Editável)</th>
+                <th>Validade (Editável)</th>
+                <th>Origem &rarr; Destino</th>
+                <th>Quantidade (KG)</th>
+                <th>Status Leitura</th>
               </tr>
             </thead>
-            <tbody id="tableControleBody"></tbody>
+            <tbody id="previewTableBody"></tbody>
           </table>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button class="btn btn-secondary px-4" onclick="cancelImport()">Cancelar</button>
+          <button id="btnConfirmImport" class="btn btn-success fw-bold px-4" onclick="confirmImport()">Confirmar e Gravar Pedidos</button>
         </div>
       </div>
+    </div>
 
-      <!-- TELA DE CONFRONTO WMS E MONITOR DE SEPARAÇÃO HORA A HORA -->
-      <div id="sec-monitorWms" class="content-section d-none">
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-          <div>
-            <h4 class="fw-bold m-0">Confronto WMS &bull; Monitor de Separação em Tempo Real</h4>
-            <small class="text-secondary">Apenas pedidos ativos (não finalizados). Ao subir o CSV, toda a equipe vê a atualização sincronizada.</small>
-          </div>
-          <button id="btnSincronizarWmsNuvem" class="btn btn-sm btn-outline-primary fw-bold" onclick="sincronizarConfrontoWmsCompartilhado()">
-            <i class="bi bi-cloud-arrow-down-fill me-1"></i> Atualizar Confronto (Equipe)
-          </button>
-        </div>
-
-        <!-- UPLOAD DA BASE TEMPORÁRIA WMS -->
-        <div class="card card-kpi p-3 bg-white mb-3">
-          <div class="row align-items-center g-2">
-            <div class="col-md-5">
-              <label class="form-label fw-bold small text-dark mb-1">
-                <i class="bi bi-file-earmark-spreadsheet text-success me-1"></i> Carregar Relatório de Expedição do WMS (CSV):
-              </label>
-              <input type="file" id="wmsCsvInput" class="form-control form-control-sm" accept=".csv, text/csv">
-            </div>
-            <div class="col-md-3 mt-md-4">
-              <button id="btnProcessarCsvWms" class="btn btn-warning btn-sm w-100 fw-bold" onclick="processarBaseWmsCsv()">
-                <i class="bi bi-arrow-repeat me-1"></i> Analisar & Confrontar Base
-              </button>
-            </div>
-            <div class="col-md-4 mt-md-4 text-md-end">
-              <span id="wmsBaseStatusBadge" class="badge bg-light text-secondary border py-2 px-3">
-                <i class="bi bi-info-circle me-1"></i> Aguardando sincronização...
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- FILTROS DO CONFRONTO -->
-        <div class="bg-white p-3 rounded shadow-sm mb-3">
-          <div class="row g-2 align-items-center">
-            <div class="col-md-4">
-              <input type="text" id="filtroWmsNsa" class="form-control form-control-sm" placeholder="Buscar Pedido (ex: NSA-416, AB-416)..." oninput="filtrarTabelaWms()">
-            </div>
-            <div class="col-md-4">
-              <select id="filtroWmsStatus" class="form-select form-select-sm" onchange="filtrarTabelaWms()">
-                <option value="TODOS" selected>Todos os Estágios de Separação</option>
-                <option value="PENDENTES">Somente Em Aberto / Com Pendência (&lt; 100%)</option>
-                <option value="CONCLUIDO">100% Separado (Pronto para Retorno)</option>
-                <option value="NAO_INICIADO">Não Iniciados (0% Separado)</option>
-                <option value="EM_ANDAMENTO">Em Separação Parcial</option>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <input type="text" id="filtroWmsSeparador" class="form-control form-control-sm" placeholder="Buscar por Separador..." oninput="filtrarTabelaWms()">
-            </div>
-          </div>
-        </div>
-
-        <!-- TABELA DO CONFRONTO COM CRONÔMETRO -->
-        <div class="table-responsive bg-white rounded shadow-sm p-3">
-          <table class="table table-hover align-middle table-sm">
-            <thead class="table-dark">
-              <tr>
-                <th style="width: 14%;">Pedido / NSA</th>
-                <th style="width: 16%;">Tempo de Processo (SLA)</th>
-                <th style="width: 18%;">Progresso de Separação</th>
-                <th style="width: 13%;">Qtd Solicitada / Sep.</th>
-                <th style="width: 18%;">Separador Responsável</th>
-                <th style="width: 11%;">Status WMS</th>
-                <th style="width: 10%; text-align: center;">Ações</th>
-              </tr>
-            </thead>
-            <tbody id="tableMonitorWmsBody">
-              <tr>
-                <td colspan="7" class="text-center text-muted p-4">
-                  <i class="bi bi-cloud-arrow-up fs-3 d-block mb-1 text-secondary"></i>
-                  Carregando pedidos ativos e última leitura do WMS...
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- AUDITORIA COM FILTRO DE PERÍODO E PAGINAÇÃO -->
-      <div id="sec-historico" class="content-section d-none">
-        <h4 class="fw-bold mb-3">Trilha de Auditoria e Histórico Operacional</h4>
-        
-        <div class="bg-white p-3 rounded shadow-sm mb-3">
-          <div class="row g-2 align-items-end">
-            <div class="col-md-3">
-              <label class="form-label small fw-bold text-secondary mb-1">Data Inicial:</label>
-              <input type="date" id="auditDataInicio" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-bold text-secondary mb-1">Data Final:</label>
-              <input type="date" id="auditDataFim" class="form-control form-control-sm">
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-bold text-secondary mb-1">Buscar NSA:</label>
-              <input type="text" id="auditNsaBusca" class="form-control form-control-sm" placeholder="Ex: NSA-332">
-            </div>
-            <div class="col-md-3">
-              <button class="btn btn-dark btn-sm w-100" onclick="loadAuditPage(1)">
-                <i class="bi bi-funnel-fill"></i> Filtrar Auditoria
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="table-responsive bg-white rounded shadow-sm p-3">
-          <table class="table table-sm table-striped align-middle">
-            <thead class="table-light">
-              <tr>
-                <th>Data/Hora</th>
-                <th>NSA</th>
-                <th>Ação</th>
-                <th>De &rarr; Para</th>
-                <th>Usuário</th>
-                <th>Área</th>
-                <th>Observação Operacional</th>
-              </tr>
-            </thead>
-            <tbody id="tableHistoryBody"></tbody>
-          </table>
-
-          <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
-            <small id="auditTotalInfo" class="text-muted">Carregando...</small>
-            <nav>
-              <ul class="pagination pagination-sm m-0" id="auditPaginationUl"></ul>
-            </nav>
-          </div>
-        </div>
+    <!-- CONTROLE DE PEDIDOS WMS (COM TEMPOS DE SLA) -->
+    <div id="sec-controle" class="content-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold m-0">Ordens de Abastecimento (Por Pedido WMS)</h4>
+        <span class="badge bg-light text-secondary border"><i class="bi bi-info-circle me-1"></i> Ordens finalizadas são arquivadas automaticamente</span>
       </div>
       
-      <!-- TELA DE ADMINISTRAÇÃO (APROVAÇÃO DE USUÁRIOS) -->
-      <div id="sec-admin" class="content-section d-none">
-        <h4 class="fw-bold mb-3">Administração de Acessos</h4>
-        <div class="bg-white p-3 rounded shadow-sm">
-          <table class="table table-hover align-middle">
-            <thead class="table-dark">
-              <tr>
-                <th>E-mail</th>
-                <th>Nome</th>
-                <th>Área</th>
-                <th>Definir Perfil</th>
-                <th>Ação</th>
-              </tr>
-            </thead>
-            <tbody id="tabelaPendentesBody"></tbody>
-          </table>
+      <div class="bg-white p-3 rounded shadow-sm mb-3">
+        <div class="row g-2 align-items-center">
+          <div class="col-md-4">
+            <input type="text" id="filtroNsaCtrl" class="form-control" placeholder="Buscar por NSA (ex: NSA-348)...">
+          </div>
+          <div class="col-md-4">
+            <select id="filtroStatusCtrl" class="form-select">
+              <option value="ATIVOS" selected>Somente Pendências da Assistente (Ocultar Finalizados)</option>
+              <option value="PENDENTE IMPRESSÃO">Aguardando Impressão</option>
+              <option value="IMPRESSO">Impresso (Com a Assistente)</option>
+              <option value="ENTREGUE AO OPERADOR">Entregue à Liderança / Operador</option>
+              <option value="FINALIZADO">Ver Apenas Finalizados</option>
+              <option value="TODOS">Ver Todos os Registros</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button class="btn btn-dark w-100" onclick="loadControleOrders()"><i class="bi bi-search"></i> Filtrar</button>
+          </div>
         </div>
       </div>
 
+      <div class="table-responsive bg-white rounded shadow-sm p-3">
+        <table class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Pedido WMS / NSA</th>
+              <th>Data Planejamento</th>
+              <th>Qtd Itens</th>
+              <th>Peso Total</th>
+              <th>Status Atual</th>
+              <th style="min-width: 170px;">Tempo de Processo (SLA)</th>
+              <th style="min-width: 320px;">Ações da Ordem</th>
+            </tr>
+          </thead>
+          <tbody id="tableControleBody"></tbody>
+        </table>
+      </div>
     </div>
-  </div>
+
+    <!-- TELA DE CONFRONTO WMS E MONITOR DE SEPARAÇÃO HORA A HORA -->
+    <div id="sec-monitorWms" class="content-section d-none">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+          <h4 class="fw-bold m-0">Confronto WMS &bull; Monitor de Separação em Tempo Real</h4>
+          <small class="text-secondary">Apenas pedidos ativos (não finalizados). Ao subir o CSV, toda a equipe vê a atualização sincronizada.</small>
+        </div>
+        <button id="btnSincronizarWmsNuvem" class="btn btn-sm btn-outline-primary fw-bold" onclick="sincronizarConfrontoWmsCompartilhado()">
+          <i class="bi bi-cloud-arrow-down-fill me-1"></i> Atualizar Confronto (Equipe)
+        </button>
+      </div>
+
+      <!-- UPLOAD DA BASE TEMPORÁRIA WMS -->
+      <div class="card card-kpi p-3 bg-white mb-3">
+        <div class="row align-items-center g-2">
+          <div class="col-md-5">
+            <label class="form-label fw-bold small text-dark mb-1">
+              <i class="bi bi-file-earmark-spreadsheet text-success me-1"></i> Carregar Relatório de Expedição do WMS (CSV):
+            </label>
+            <input type="file" id="wmsCsvInput" class="form-control form-control-sm" accept=".csv, text/csv">
+          </div>
+          <div class="col-md-3 mt-md-4">
+            <button id="btnProcessarCsvWms" class="btn btn-warning btn-sm w-100 fw-bold" onclick="processarBaseWmsCsv()">
+              <i class="bi bi-arrow-repeat me-1"></i> Analisar & Confrontar Base
+            </button>
+          </div>
+          <div class="col-md-4 mt-md-4 text-md-end">
+            <span id="wmsBaseStatusBadge" class="badge bg-light text-secondary border py-2 px-3">
+              <i class="bi bi-info-circle me-1"></i> Aguardando sincronização...
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTROS DO CONFRONTO -->
+      <div class="bg-white p-3 rounded shadow-sm mb-3">
+        <div class="row g-2 align-items-center">
+          <div class="col-md-4">
+            <input type="text" id="filtroWmsNsa" class="form-control form-control-sm" placeholder="Buscar Pedido (ex: NSA-416, AB-416)..." oninput="filtrarTabelaWms()">
+          </div>
+          <div class="col-md-4">
+            <select id="filtroWmsStatus" class="form-select form-select-sm" onchange="filtrarTabelaWms()">
+              <option value="TODOS" selected>Todos os Estágios de Separação</option>
+              <option value="PENDENTES">Somente Em Aberto / Com Pendência (&lt; 100%)</option>
+              <option value="CONCLUIDO">100% Separado (Pronto para Retorno)</option>
+              <option value="NAO_INICIADO">Não Iniciados (0% Separado)</option>
+              <option value="EM_ANDAMENTO">Em Separação Parcial</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <input type="text" id="filtroWmsSeparador" class="form-control form-control-sm" placeholder="Buscar por Separador..." oninput="filtrarTabelaWms()">
+          </div>
+        </div>
+      </div>
+
+      <!-- TABELA DO CONFRONTO COM CRONÔMETRO -->
+      <div class="table-responsive bg-white rounded shadow-sm p-3">
+        <table class="table table-hover align-middle table-sm">
+          <thead class="table-dark">
+            <tr>
+              <th style="width: 14%;">Pedido / NSA</th>
+              <th style="width: 16%;">Tempo de Processo (SLA)</th>
+              <th style="width: 18%;">Progresso de Separação</th>
+              <th style="width: 13%;">Qtd Solicitada / Sep.</th>
+              <th style="width: 18%;">Separador Responsável</th>
+              <th style="width: 11%;">Status WMS</th>
+              <th style="width: 10%; text-align: center;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tableMonitorWmsBody">
+            <tr>
+              <td colspan="7" class="text-center text-muted p-4">
+                <i class="bi bi-cloud-arrow-up fs-3 d-block mb-1 text-secondary"></i>
+                Carregando pedidos ativos e última leitura do WMS...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- AUDITORIA COM FILTRO DE PERÍODO E PAGINAÇÃO -->
+    <div id="sec-historico" class="content-section d-none">
+      <h4 class="fw-bold mb-3">Trilha de Auditoria e Histórico Operacional</h4>
+      
+      <div class="bg-white p-3 rounded shadow-sm mb-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">Data Inicial:</label>
+            <input type="date" id="auditDataInicio" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">Data Final:</label>
+            <input type="date" id="auditDataFim" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">Buscar NSA:</label>
+            <input type="text" id="auditNsaBusca" class="form-control form-control-sm" placeholder="Ex: NSA-332">
+          </div>
+          <div class="col-md-3">
+            <button class="btn btn-dark btn-sm w-100" onclick="loadAuditPage(1)">
+              <i class="bi bi-funnel-fill"></i> Filtrar Auditoria
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive bg-white rounded shadow-sm p-3">
+        <table class="table table-sm table-striped align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Data/Hora</th>
+              <th>NSA</th>
+              <th>Ação</th>
+              <th>De &rarr; Para</th>
+              <th>Usuário</th>
+              <th>Área</th>
+              <th>Observação Operacional</th>
+            </tr>
+          </thead>
+          <tbody id="tableHistoryBody"></tbody>
+        </table>
+
+        <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+          <small id="auditTotalInfo" class="text-muted">Carregando...</small>
+          <nav>
+            <ul class="pagination pagination-sm m-0" id="auditPaginationUl"></ul>
+          </nav>
+        </div>
+      </div>
+    </div>
+    
+    <!-- TELA DE ADMINISTRAÇÃO (APROVAÇÃO DE USUÁRIOS) -->
+    <div id="sec-admin" class="content-section d-none">
+      <h4 class="fw-bold mb-3">Administração de Acessos</h4>
+      <div class="bg-white p-3 rounded shadow-sm">
+        <table class="table table-hover align-middle">
+          <thead class="table-dark">
+            <tr>
+              <th>E-mail</th>
+              <th>Nome</th>
+              <th>Área</th>
+              <th>Definir Perfil</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaPendentesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
 </div>
 
 <!-- RODAPÉ FIXO -->
@@ -985,6 +1032,31 @@
   let filtroMesGlobal = "";
   let exibindoTodosOsMeses = false;
 
+  // =========================================================================
+  // OCULTAR / EXIBIR MENU LATERAL AO CLICAR
+  // =========================================================================
+  function toggleSidebarMenu() {
+    const wrapper = document.getElementById("appWrapper");
+    const icon = document.getElementById("iconToggleSidebar");
+    if (!wrapper) return;
+
+    const oculto = wrapper.classList.toggle("sidebar-collapsed");
+    try {
+      localStorage.setItem("torre_sidebar_collapsed", oculto ? "1" : "0");
+    } catch(e) {}
+
+    if (icon) {
+      icon.className = oculto ? "bi bi-layout-sidebar-inset" : "bi bi-list";
+    }
+
+    // Reajusta o tamanho dos gráficos após a animação do menu
+    setTimeout(() => {
+      if (chartAbastecimentoInstance) chartAbastecimentoInstance.resize();
+      if (chartTemposEtapasInstance) chartTemposEtapasInstance.resize();
+      if (chartDestinosInstance) chartDestinosInstance.resize();
+    }, 270);
+  }
+
   function obterMesAtualStr() {
     const d = new Date();
     const ano = d.getFullYear();
@@ -1035,6 +1107,16 @@
   }
 
   document.addEventListener("DOMContentLoaded", function() {
+    // Restaura estado do menu lateral se o usuário deixou oculto
+    try {
+      if (localStorage.getItem("torre_sidebar_collapsed") === "1") {
+        const wrapper = document.getElementById("appWrapper");
+        const icon = document.getElementById("iconToggleSidebar");
+        if (wrapper) wrapper.classList.add("sidebar-collapsed");
+        if (icon) icon.className = "bi bi-layout-sidebar-inset";
+      }
+    } catch(e) {}
+
     filtroMesGlobal = obterMesAtualStr();
     const inputMes = document.getElementById("filtroMesDashboard");
     if (inputMes) inputMes.value = filtroMesGlobal;
@@ -1392,7 +1474,6 @@
         ? pedUpper
         : (numLimpo && nossosNums[numLimpo] ? nossosNums[numLimpo] : null);
 
-      // Só considera pedidos nossos
       if (!nsaOficial) continue;
 
       const p = wmsDataAgrupada[ped];
@@ -1434,14 +1515,12 @@
   }
 
   function renderizarGraficosDashboard(metrics) {
-    // 1. Volume total badge
     const badgeVol = document.getElementById("badgeVolumeTotal");
     if (badgeVol) {
       const volFmt = (metrics.volumeTotalKg || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       badgeVol.innerText = `${volFmt} KG no período`;
     }
 
-    // 2. Gráfico Volume x Pedidos
     const ctx = document.getElementById("chartVolumePedidos");
     if (ctx && typeof Chart !== "undefined") {
       const evolucao = metrics.evolucaoDiaria || [];
@@ -1518,7 +1597,6 @@
       });
     }
 
-    // 3. Ranking de Separação WMS (somente nossos pedidos)
     if (Array.isArray(metrics.rankingSeparadores)) {
       rankingSeparadoresCache = metrics.rankingSeparadores;
     } else {
@@ -1526,7 +1604,6 @@
     }
     renderizarListaRanking();
 
-    // 4. Gráfico de Tempo Médio por Etapa do Processo
     const tempos = metrics.temposPorEtapa || {};
     const badgeCiclo = document.getElementById("badgeCicloTotal");
     if (badgeCiclo) {
@@ -1590,7 +1667,6 @@
       });
     }
 
-    // 5. Gráfico por Setor de Destino (Rosca)
     const ctxDest = document.getElementById("chartDestinosFabrica");
     if (ctxDest && typeof Chart !== "undefined") {
       const destinos = metrics.distribuicaoDestinos || [];
@@ -1625,7 +1701,6 @@
       });
     }
 
-    // 6. Top 5 Insumos (Curva A)
     renderizarTopProdutos(metrics.topProdutos || []);
   }
 
