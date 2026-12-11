@@ -397,12 +397,12 @@
     <!-- ÁREA DE CONTEÚDO -->
     <div class="col-md-10 main-content">
       
-      <!-- DASHBOARD COM RELÓGIOS AO VIVO, FILTRO MENSAL E GRÁFICOS -->
+      <!-- DASHBOARD COM RELÓGIOS AO VIVO, FILTRO MENSAL E INDICADORES COMPLETOS -->
       <div id="sec-dashboard" class="content-section">
         <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
           <div>
             <h4 class="fw-bold m-0">Visão Geral da Torre de Controle</h4>
-            <small class="text-secondary">Acompanhamento de SLA, volume movimentado e produtividade do WMS</small>
+            <small class="text-secondary">Acompanhamento de SLA, lead time por etapa, destinos, curva A e produtividade WMS</small>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap">
             <div class="input-group input-group-sm" style="width: auto;">
@@ -418,7 +418,7 @@
           </div>
         </div>
 
-        <!-- 4 CARDS PRINCIPAIS DE KPI -->
+        <!-- LINHA 1: 4 CARDS PRINCIPAIS DE KPI -->
         <div class="row g-3 mb-4">
           <div class="col-md-3">
             <div class="card card-kpi p-3 bg-white h-100">
@@ -465,9 +465,8 @@
           </div>
         </div>
 
-        <!-- INDICADORES GRÁFICOS E RANKING DE PRODUTIVIDADE WMS -->
-        <div class="row g-3">
-          <!-- GRÁFICO DE VOLUME X QUANTIDADE DE PEDIDOS -->
+        <!-- LINHA 2: VOLUME X PEDIDOS + RANKING DE SEPARAÇÃO WMS (SOMENTE NOSSOS PEDIDOS) -->
+        <div class="row g-3 mb-4">
           <div class="col-lg-7">
             <div class="card card-kpi p-4 bg-white h-100">
               <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
@@ -479,19 +478,18 @@
                   0,00 KG no período
                 </span>
               </div>
-              <div style="position: relative; height: 290px; width: 100%;">
+              <div style="position: relative; height: 280px; width: 100%;">
                 <canvas id="chartVolumePedidos"></canvas>
               </div>
             </div>
           </div>
 
-          <!-- RANKING DE PRODUTIVIDADE (SEPARADORES DO CONFRONTO WMS) -->
           <div class="col-lg-5">
             <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
               <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div>
                   <h6 class="fw-bold text-dark m-0"><i class="bi bi-trophy-fill text-warning me-1"></i> Ranking de Separação (WMS)</h6>
-                  <small class="text-secondary">Produtividade real bipada no Confronto WMS</small>
+                  <small class="text-secondary">Somente ordens de abastecimento da Torre (Confronto WMS)</small>
                 </div>
                 <div class="btn-group btn-group-sm" role="group">
                   <button type="button" id="btnRankKg" class="btn btn-dark fw-bold" onclick="alternarOrdenacaoRanking('kg')">Por KG</button>
@@ -499,11 +497,58 @@
                 </div>
               </div>
 
-              <div id="listaRankingSeparadores" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 290px;">
+              <div id="listaRankingSeparadores" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 280px;">
                 <div class="text-center text-muted small py-5">
                   <i class="bi bi-hourglass-split fs-4 d-block mb-1"></i>
                   Carregando ranking do Confronto WMS...
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LINHA 3: TEMPO POR ETAPA + DESTINOS DE FÁBRICA + TOP 5 INSUMOS -->
+        <div class="row g-3">
+          <!-- TEMPO MÉDIO POR ETAPA DO PROCESSO -->
+          <div class="col-lg-5">
+            <div class="card card-kpi p-4 bg-white h-100">
+              <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                  <h6 class="fw-bold text-dark m-0"><i class="bi bi-hourglass-split text-info me-1"></i> Tempo Médio por Etapa</h6>
+                  <small class="text-secondary">Lead time médio entre cada marco operacional (horas)</small>
+                </div>
+                <span id="badgeCicloTotal" class="badge bg-info bg-opacity-10 text-dark border px-2 py-1 fw-bold">
+                  Ciclo Total: 0h
+                </span>
+              </div>
+              <div style="position: relative; height: 240px; width: 100%;">
+                <canvas id="chartTemposEtapas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABASTECIMENTO POR SETOR DE DESTINO -->
+          <div class="col-lg-3">
+            <div class="card card-kpi p-4 bg-white h-100">
+              <div class="mb-3">
+                <h6 class="fw-bold text-dark m-0"><i class="bi bi-diagram-3-fill text-success me-1"></i> Por Destino</h6>
+                <small class="text-secondary">Volume (KG) por setor</small>
+              </div>
+              <div style="position: relative; height: 240px; width: 100%;">
+                <canvas id="chartDestinosFabrica"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- TOP 5 PRODUTOS MAIS ABASTECIDOS (CURVA A) -->
+          <div class="col-lg-4">
+            <div class="card card-kpi p-4 bg-white h-100 d-flex flex-column">
+              <div class="mb-3">
+                <h6 class="fw-bold text-dark m-0"><i class="bi bi-box-seam-fill text-primary me-1"></i> Top 5 Insumos (Curva A)</h6>
+                <small class="text-secondary">Materiais com maior volume abastecido no período</small>
+              </div>
+              <div id="listaTopProdutos" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 240px;">
+                <div class="text-center text-muted small py-5">Carregando materiais...</div>
               </div>
             </div>
           </div>
@@ -1318,34 +1363,38 @@
         }
 
         renderizarGraficosDashboard(metrics);
-      } else {
-        const grupos = Object.values(cacheGruposNsa);
-        if (grupos.length > 0) {
-          let pend = 0, imp = 0, fin = 0;
-          grupos.forEach(g => {
-            if (g.status === "FINALIZADO") fin++;
-            else if (g.status === "IMPRESSO" || g.status === "ENTREGUE AO OPERADOR") imp++;
-            else pend++;
-          });
-          document.getElementById("kpi-total").innerText = grupos.length;
-          document.getElementById("kpi-pendente").innerText = pend;
-          document.getElementById("kpi-impressos").innerText = imp;
-          document.getElementById("kpi-finalizados").innerText = fin;
-        }
       }
     } catch(e) {}
   }
 
   // =========================================================================
-  // GRÁFICOS DO DASHBOARD (VOLUME X PEDIDOS E RANKING DE SEPARADORES WMS)
+  // GRÁFICOS DO DASHBOARD (VOLUME, RANKING WMS, TEMPOS POR ETAPA, DESTINOS, CURVA A)
   // =========================================================================
   let chartAbastecimentoInstance = null;
+  let chartTemposEtapasInstance = null;
+  let chartDestinosInstance = null;
   let rankingSeparadoresCache = [];
   let criterioOrdenacaoRanking = "kg";
 
   function calcularRankingLocalFallback() {
     const rankingMap = {};
+    const nossosNsas = Object.keys(cacheGruposNsa);
+    const nossosNums = {};
+    nossosNsas.forEach(n => {
+      const num = n.replace(/[^0-9]/g, "");
+      if (num) nossosNums[num] = n;
+    });
+
     for (const ped in wmsDataAgrupada) {
+      const pedUpper = String(ped).trim().toUpperCase();
+      const numLimpo = pedUpper.replace(/[^0-9]/g, "");
+      const nsaOficial = cacheGruposNsa[pedUpper]
+        ? pedUpper
+        : (numLimpo && nossosNums[numLimpo] ? nossosNums[numLimpo] : null);
+
+      // Só considera pedidos nossos
+      if (!nsaOficial) continue;
+
       const p = wmsDataAgrupada[ped];
       if (!p) continue;
       let atribuiuPorItem = false;
@@ -1358,7 +1407,7 @@
             atribuiuPorItem = true;
             if (!rankingMap[sep]) rankingMap[sep] = { nome: sep, volumeKg: 0, pedidosSet: {} };
             rankingMap[sep].volumeKg += qtd;
-            rankingMap[sep].pedidosSet[ped] = true;
+            rankingMap[sep].pedidosSet[nsaOficial] = true;
           }
         });
       }
@@ -1371,7 +1420,7 @@
           validSeps.forEach(sep => {
             if (!rankingMap[sep]) rankingMap[sep] = { nome: sep, volumeKg: 0, pedidosSet: {} };
             rankingMap[sep].volumeKg += porPessoa;
-            rankingMap[sep].pedidosSet[ped] = true;
+            rankingMap[sep].pedidosSet[nsaOficial] = true;
           });
         }
       }
@@ -1385,12 +1434,14 @@
   }
 
   function renderizarGraficosDashboard(metrics) {
+    // 1. Volume total badge
     const badgeVol = document.getElementById("badgeVolumeTotal");
     if (badgeVol) {
       const volFmt = (metrics.volumeTotalKg || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       badgeVol.innerText = `${volFmt} KG no período`;
     }
 
+    // 2. Gráfico Volume x Pedidos
     const ctx = document.getElementById("chartVolumePedidos");
     if (ctx && typeof Chart !== "undefined") {
       const evolucao = metrics.evolucaoDiaria || [];
@@ -1398,9 +1449,7 @@
       const dadosKg = evolucao.map(item => item.volumeKg);
       const dadosPedidos = evolucao.map(item => item.qtdPedidos);
 
-      if (chartAbastecimentoInstance) {
-        chartAbastecimentoInstance.destroy();
-      }
+      if (chartAbastecimentoInstance) chartAbastecimentoInstance.destroy();
 
       chartAbastecimentoInstance = new Chart(ctx, {
         type: "bar",
@@ -1469,12 +1518,153 @@
       });
     }
 
-    if (metrics.rankingSeparadores && metrics.rankingSeparadores.length > 0) {
+    // 3. Ranking de Separação WMS (somente nossos pedidos)
+    if (Array.isArray(metrics.rankingSeparadores)) {
       rankingSeparadoresCache = metrics.rankingSeparadores;
     } else {
       rankingSeparadoresCache = calcularRankingLocalFallback();
     }
     renderizarListaRanking();
+
+    // 4. Gráfico de Tempo Médio por Etapa do Processo
+    const tempos = metrics.temposPorEtapa || {};
+    const badgeCiclo = document.getElementById("badgeCicloTotal");
+    if (badgeCiclo) {
+      badgeCiclo.innerText = `Ciclo Médio Total: ${tempos.cicloTotalHoras || 0}h`;
+    }
+
+    const ctxTempos = document.getElementById("chartTemposEtapas");
+    if (ctxTempos && typeof Chart !== "undefined") {
+      if (chartTemposEtapasInstance) chartTemposEtapasInstance.destroy();
+
+      chartTemposEtapasInstance = new Chart(ctxTempos, {
+        type: "bar",
+        data: {
+          labels: [
+            "1. Fila Impressão",
+            "2. Entrega Liderança",
+            "3. Separação / Retorno",
+            "Ciclo Total (Meta 24h)"
+          ],
+          datasets: [{
+            label: "Horas Médias",
+            data: [
+              tempos.importParaImpressaoHoras || 0,
+              tempos.impressaoParaEntregaHoras || 0,
+              tempos.entregaParaFinalizacaoHoras || 0,
+              tempos.cicloTotalHoras || 0
+            ],
+            backgroundColor: [
+              "rgba(245, 158, 11, 0.82)",
+              "rgba(59, 130, 246, 0.82)",
+              "rgba(16, 185, 129, 0.82)",
+              (tempos.cicloTotalHoras || 0) > 24 ? "rgba(239, 68, 68, 0.85)" : "rgba(15, 23, 42, 0.85)"
+            ],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` Média: ${ctx.raw} horas`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              title: { display: true, text: "Horas", font: { size: 11 } },
+              grid: { color: "rgba(148, 163, 184, 0.15)" }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { size: 11, weight: "bold" } }
+            }
+          }
+        }
+      });
+    }
+
+    // 5. Gráfico por Setor de Destino (Rosca)
+    const ctxDest = document.getElementById("chartDestinosFabrica");
+    if (ctxDest && typeof Chart !== "undefined") {
+      const destinos = metrics.distribuicaoDestinos || [];
+      if (chartDestinosInstance) chartDestinosInstance.destroy();
+
+      chartDestinosInstance = new Chart(ctxDest, {
+        type: "doughnut",
+        data: {
+          labels: destinos.map(d => d.destino),
+          datasets: [{
+            data: destinos.map(d => d.volumeKg),
+            backgroundColor: [
+              "#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#64748b"
+            ],
+            borderWidth: 2,
+            borderColor: "#ffffff"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${Number(ctx.raw).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} KG`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // 6. Top 5 Insumos (Curva A)
+    renderizarTopProdutos(metrics.topProdutos || []);
+  }
+
+  function renderizarTopProdutos(lista) {
+    const container = document.getElementById("listaTopProdutos");
+    if (!container) return;
+
+    if (!lista || lista.length === 0) {
+      container.innerHTML = `<div class="text-center text-muted small py-5">Nenhum insumo registrado no período.</div>`;
+      return;
+    }
+
+    const maxVol = Math.max(...lista.map(p => p.volumeKg), 1);
+
+    container.innerHTML = lista.map((prod, idx) => {
+      const pct = Math.max(10, Math.round((prod.volumeKg / maxVol) * 100));
+      const volFmt = prod.volumeKg.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      return `
+        <div class="ranking-item-card py-2">
+          <div class="d-flex justify-content-between align-items-center small mb-1">
+            <div class="text-truncate pe-2">
+              <span class="badge bg-dark me-1">${idx + 1}º</span>
+              <strong class="text-dark">${prod.codigo}</strong>
+              <span class="text-muted ms-1">${prod.descricao}</span>
+            </div>
+            <div class="text-nowrap fw-bold text-primary">
+              ${volFmt} KG
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress-bar-wms flex-grow-1">
+              <div class="progress-fill bg-info" style="width: ${pct}%;"></div>
+            </div>
+            <small class="text-muted" style="font-size: 0.72rem;">${prod.qtdPedidos} ordens</small>
+          </div>
+        </div>
+      `;
+    }).join("");
   }
 
   function alternarOrdenacaoRanking(criterio) {
@@ -1500,7 +1690,7 @@
       container.innerHTML = `
         <div class="text-center text-muted small py-5">
           <i class="bi bi-people fs-3 d-block mb-1 text-secondary"></i>
-          Nenhum separador identificado no Confronto WMS para este período.
+          Nenhum separador bipado nos nossos pedidos do período.
         </div>`;
       return;
     }
@@ -1801,7 +1991,7 @@
 
     wmsPedidosArray = ordensPlanejadas.map(ordem => {
       const nsaNumero = ordem.nsa.replace(/[^0-9]/g, '');
-      let wmsInfo = wmsDataAgrupada[ordem.nsa] || wmsDataAgrupada[`AB-${nsaNumero}`] || wmsDataAgrupada[`NSA-${nsaNumero}`] || null;
+      let wmsInfo = wmsDataAgrupada[ordem.nsa] || wmsDataAgrupada[`AB-${nsaNumero}`] || wmsDataAgrupada[`NSA-${nsaNumero}`] || wmsDataAgrupada[nsaNumero] || null;
 
       let pct = 0;
       let qtdSol = ordem.totalKg;
